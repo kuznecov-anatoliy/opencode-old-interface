@@ -6209,3 +6209,110 @@ describe("ProviderTransform.options - kimi family adaptive thinking", () => {
     expect(result.thinking).toBeUndefined()
   })
 })
+
+describe("ProviderTransform.message - openai responses tool name collisions", () => {
+  const model = {
+    id: "opencode-go/subq-savant-1.4-free",
+    providerID: "opencode-go",
+    api: {
+      id: "subq-savant-1.4-free",
+      url: "https://opencode.ai/inference/go/openai/v1",
+      npm: "@ai-sdk/openai",
+    },
+    capabilities: {
+      temperature: false,
+      reasoning: true,
+      attachment: true,
+      toolcall: true,
+      input: { text: true, audio: false, image: true, video: false, pdf: true },
+      output: { text: true, audio: false, image: false, video: false, pdf: false },
+      interleaved: false,
+    },
+  } as any
+
+  test("renames local tool_search calls and results for @ai-sdk/openai", () => {
+    const result = ProviderTransform.message(
+      [
+        {
+          role: "assistant",
+          content: [{ type: "tool-call", toolCallId: "call_1", toolName: "tool_search", input: { query: "x" } }],
+        },
+        {
+          role: "tool",
+          content: [
+            {
+              type: "tool-result",
+              toolCallId: "call_1",
+              toolName: "tool_search",
+              output: { type: "text", value: "found" },
+            },
+          ],
+        },
+      ] as any,
+      model,
+      {},
+    )
+
+    expect(result[0].content[0]).toMatchObject({ type: "tool-call", toolName: "local_tool_search" })
+    expect(result[1].content[0]).toMatchObject({ type: "tool-result", toolName: "local_tool_search" })
+  })
+
+  test("keeps other local tool names unchanged", () => {
+    const result = ProviderTransform.message(
+      [
+        {
+          role: "assistant",
+          content: [{ type: "tool-call", toolCallId: "call_1", toolName: "read", input: {} }],
+        },
+      ] as any,
+      model,
+      {},
+    )
+
+    expect(result[0].content[0]).toMatchObject({ type: "tool-call", toolName: "read" })
+  })
+})
+
+describe("ProviderTransform.message - interleaved reasoning_details", () => {
+  const model = (field: string) =>
+    ({
+      id: "opencode-go/iceman-contributor-free",
+      providerID: "opencode-go",
+      api: {
+        id: "iceman-contributor-free",
+        url: "https://opencode.ai/inference/go/openai/v1",
+        npm: "@ai-sdk/openai-compatible",
+      },
+      capabilities: {
+        temperature: true,
+        reasoning: true,
+        attachment: false,
+        toolcall: true,
+        input: { text: true, audio: false, image: false, video: false, pdf: false },
+        output: { text: true, audio: false, image: false, video: false, pdf: false },
+        interleaved: { field },
+      },
+    }) as any
+
+  test("does not inject a plain string reasoning_details field", () => {
+    const result = ProviderTransform.message(
+      [{ role: "assistant", content: [{ type: "reasoning", text: "think" }, { type: "text", text: "answer" }] }] as any,
+      model("reasoning_details"),
+      {},
+    )
+
+    expect(result[0].providerOptions?.openaiCompatible?.reasoning_details).toBeUndefined()
+    expect((result[0] as any).content.map((part: any) => part.type)).toEqual(["reasoning", "text"])
+  })
+
+  test("still injects reasoning_content for plain string fields", () => {
+    const result = ProviderTransform.message(
+      [{ role: "assistant", content: [{ type: "reasoning", text: "think" }, { type: "text", text: "answer" }] }] as any,
+      model("reasoning_content"),
+      {},
+    )
+
+    expect(result[0].providerOptions?.openaiCompatible?.reasoning_content).toBe("think")
+    expect((result[0] as any).content.map((part: any) => part.type)).toEqual(["text"])
+  })
+})

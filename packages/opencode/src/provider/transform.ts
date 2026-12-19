@@ -318,9 +318,49 @@ function normalizeMessages(
     })
   }
 
+  // `@ai-sdk/openai` treats any tool named `tool_search` as OpenAI's built-in tool search:
+  // it emits `tool_search_call` with `call_id: null` instead of `function_call`, while the
+  // result still becomes `function_call_output` with the real call id. Rename local calls so
+  // the pair survives replay.
+  if (
+    ["@ai-sdk/openai", "@ai-sdk/azure", "@ai-sdk/amazon-bedrock/mantle", "@ai-sdk/github-copilot"].includes(
+      model.api.npm,
+    )
+  ) {
+    const renameToolSearch = (name: string) => (name === "tool_search" ? "local_tool_search" : name)
+    msgs = msgs.map((msg) => {
+      if (!Array.isArray(msg.content)) return msg
+      if (msg.role === "assistant") {
+        return {
+          ...msg,
+          content: msg.content.map((part) =>
+            part.type === "tool-call" && part.toolName === "tool_search"
+              ? { ...part, toolName: renameToolSearch(part.toolName) }
+              : part,
+          ),
+        }
+      }
+      if (msg.role === "tool") {
+        return {
+          ...msg,
+          content: msg.content.map((part) =>
+            part.type === "tool-result" && part.toolName === "tool_search"
+              ? { ...part, toolName: renameToolSearch(part.toolName) }
+              : part,
+          ),
+        }
+      }
+      return msg
+    })
+  }
+
+  // `reasoning_details` is a structured OpenRouter-style array field, not a plain text field.
+  // Writing a reasoning string into it makes protocol-translating gateways reject the message
+  // ("cannot preserve this message field across protocols").
   if (
     typeof model.capabilities.interleaved === "object" &&
     model.capabilities.interleaved.field &&
+    model.capabilities.interleaved.field !== "reasoning_details" &&
     model.api.npm !== "@openrouter/ai-sdk-provider"
   ) {
     const field = model.capabilities.interleaved.field
