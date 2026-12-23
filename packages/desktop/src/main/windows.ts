@@ -201,6 +201,8 @@ export function createMainWindow(id: string = randomUUID()) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Keep streaming and timers running while the window is in the background.
+      backgroundThrottling: false,
     },
   })
 
