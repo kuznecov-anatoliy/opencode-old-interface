@@ -228,4 +228,72 @@ describe("markdown stream", () => {
       complete: true,
     })
   })
+
+  test("keeps the code language when the info string arrives with the newline", () => {
+    const previous = project(undefined, "```t", true)
+    const next = project(previous, "```ts\nconst x = 1", true)
+
+    expect(next.blocks.at(-1)).toEqual({
+      raw: "```ts\nconst x = 1",
+      src: "const x = 1",
+      mode: "code",
+      language: "ts",
+    })
+  })
+
+  test("returns the previous projection for an identical live update", () => {
+    const previous = project(undefined, "hello", true)
+
+    expect(project(previous, "hello", true)).toBe(previous)
+  })
+
+  test("extends a live prose tail without re-lexing a plain suffix", () => {
+    const previous = project(undefined, "hello", true)
+    const next = project(previous, "hello world", true)
+
+    expect(next.blocks).toEqual(stream("hello world", true))
+  })
+
+  test("falls back to a full lex when the suffix contains markdown syntax", () => {
+    const previous = project(undefined, "hello", true)
+    const next = project(previous, "hello *world", true)
+
+    expect(next.blocks).toEqual(stream("hello *world", true))
+  })
+
+  test("falls back when healing would rewrite an already closed inline construct", () => {
+    const previous = project(undefined, "hello **world", true)
+    expect(previous.blocks.at(-1)).toEqual({ raw: "hello **world", src: "hello **world**", mode: "live" })
+
+    const next = project(previous, "hello **world again", true)
+    expect(next.blocks).toEqual(stream("hello **world again", true))
+  })
+
+  test("does not extend a live tail that ends at a line boundary", () => {
+    const previous = project(undefined, "hello\n", true)
+    const next = project(previous, "hello\nworld", true)
+
+    expect(next.blocks).toEqual(stream("hello\nworld", true))
+  })
+
+  test("does not extend a whitespace-only trailing line into a new block", () => {
+    const previous = project(undefined, "hello\n\n  ", true)
+    const next = project(previous, "hello\n\n  ---", true)
+
+    expect(next.blocks).toEqual(stream("hello\n\n  ---", true))
+  })
+
+  test("falls back when the live tail contains an html opener", () => {
+    const previous = project(undefined, "<div>hello", true)
+    const next = project(previous, "<div>hello world", true)
+
+    expect(next.blocks).toEqual(stream("<div>hello world", true))
+  })
+
+  test("falls back for reference definitions", () => {
+    const previous = project(undefined, "[docs]\n\n[id]: /guide", true)
+    const next = project(previous, "[docs]\n\n[id]: /guide more", true)
+
+    expect(next.blocks).toEqual(stream("[docs]\n\n[id]: /guide more", true))
+  })
 })

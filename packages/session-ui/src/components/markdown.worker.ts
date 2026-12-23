@@ -34,6 +34,11 @@ const projectQueue = createLatestWorkerQueue<Extract<MarkdownWorkerRequest, { ty
   supersede: (request) => post({ type: "superseded", id: request.id, key: request.key }),
   dispose: (key) => void projections.delete(key),
 })
+const parseQueue = createLatestWorkerQueue<{ type: "parse"; id: number; text: string; key: string }>({
+  run: parse,
+  supersede: (request) => post({ type: "superseded", id: request.id, key: request.key }),
+  dispose: () => {},
+})
 const parser = createMarkdownParser(async (code, language) => {
   const instance = await getHighlighter()
   const name = language in bundledLanguages ? language : "text"
@@ -46,10 +51,13 @@ self.onmessage = (event: MessageEvent<MarkdownWorkerRequest>) => {
   if (event.data.type === "dispose") {
     highlightQueue.dispose(event.data.key)
     projectQueue.dispose(event.data.key)
+    parseQueue.dispose(event.data.key)
     return
   }
   if (event.data.type === "parse") {
-    void parse(event.data)
+    const key = event.data.key
+    if (key) parseQueue.highlight({ type: "parse", id: event.data.id, text: event.data.text, key })
+    else void parse(event.data)
     return
   }
   if (event.data.type === "project") {

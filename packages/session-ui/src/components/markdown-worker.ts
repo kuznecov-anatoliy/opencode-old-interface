@@ -23,6 +23,7 @@ type ProjectPending = {
 }
 
 type ParsePending = {
+  key?: string
   resolve: (html: string) => void
   reject: (error: Error) => void
 }
@@ -54,13 +55,24 @@ const projectTransport = createWorkerTransport<Extract<MarkdownWorkerRequest, { 
     result.reject(new MarkdownWorkerSupersededError())
   },
 })
+const parseTransport = createWorkerTransport<Extract<MarkdownWorkerRequest, { type: "parse" }> & { key: string }>({
+  post: (request) => worker!.postMessage(request),
+  supersede: (request) => {
+    const result = parses.get(request.id)
+    if (!result) return
+    parses.delete(request.id)
+    result.reject(new MarkdownWorkerSupersededError())
+  },
+})
 
-export function parseMarkdown(text: string) {
+export function parseMarkdown(text: string, key?: string) {
   const instance = getWorker()
   const id = ++nextID
   return new Promise<string>((resolve, reject) => {
-    parses.set(id, { resolve, reject })
-    instance.postMessage({ type: "parse", id, text } satisfies MarkdownWorkerRequest)
+    parses.set(id, { key, resolve, reject })
+    const request = { type: "parse" as const, id, text }
+    if (key) parseTransport.send({ ...request, key })
+    else instance.postMessage(request satisfies MarkdownWorkerRequest)
   })
 }
 
@@ -127,6 +139,7 @@ function getWorker() {
       const result = parses.get(event.data.id)
       if (!result) return
       parses.delete(event.data.id)
+      if (result.key) parseTransport.complete(result.key, event.data.id)
       result.resolve(event.data.html)
       return
     }
@@ -145,6 +158,7 @@ function getWorker() {
       const parsed = parses.get(event.data.id)
       if (parsed) {
         parses.delete(event.data.id)
+        if (parsed.key) parseTransport.complete(parsed.key, event.data.id)
         parsed.reject(new Error(event.data.message))
         return
       }
@@ -162,6 +176,13 @@ function getWorker() {
         projects.delete(event.data.id)
         projected.reject(new MarkdownWorkerSupersededError())
         projectTransport.complete(projected.key, event.data.id)
+        return
+      }
+      const parsed = parses.get(event.data.id)
+      if (parsed) {
+        parses.delete(event.data.id)
+        if (parsed.key) parseTransport.complete(parsed.key, event.data.id)
+        parsed.reject(new MarkdownWorkerSupersededError())
         return
       }
     }
@@ -202,6 +223,7 @@ function getWorker() {
     disabled = error
     transport.reset()
     projectTransport.reset()
+    parseTransport.reset()
     pending.forEach((request) => request.reject(error))
     projects.forEach((request) => request.reject(error))
     parses.forEach((request) => request.reject(error))

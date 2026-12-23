@@ -29,7 +29,13 @@ import {
   projectMarkdown,
 } from "./markdown-worker"
 import { markdownBlockKey, type MarkdownToken } from "./markdown-worker-protocol"
-import { shouldResetCodeTokens, type RenderedCodeState } from "./markdown-code-state"
+import {
+  canReuseCodeTokens,
+  rememberCodeTokens,
+  shouldResetCodeTokens,
+  type LatestCodeState,
+  type RenderedCodeState,
+} from "./markdown-code-state"
 import { getCachedMarkdown, sanitizeMarkdown, touchCachedMarkdown, type MarkdownCacheEntry } from "./markdown-cache"
 import { inlineCodeKind } from "./markdown-inline-code-kind"
 
@@ -67,9 +73,29 @@ function fallback(markdown: string) {
   return escape(markdown).replace(/\r\n?/g, "\n").replace(/\n/g, "<br>")
 }
 
-async function code(text: string, language: string | undefined, key: string, complete = false) {
+async function code(
+  text: string,
+  language: string | undefined,
+  key: string,
+  latest: Map<string, LatestCodeState>,
+  complete = false,
+) {
+  const requested = language ?? "text"
   try {
-    const result = await highlightStreamingCode(key, text, language ?? "text", complete)
+    const result = await highlightStreamingCode(key, text, requested, complete)
+    rememberCodeTokens(
+      latest,
+      key,
+      {
+        language: result.language,
+        generation: result.generation,
+        stableCount: result.stable.length,
+        stable: result.stable,
+        unstable: result.unstable,
+        raw: text,
+      },
+      complete,
+    )
     return {
       language: result.language,
       generation: result.generation,
@@ -83,7 +109,27 @@ async function code(text: string, language: string | undefined, key: string, com
       !(error instanceof MarkdownWorkerUnavailableError)
     )
       console.error("Markdown highlighting worker failed", error)
-    return { language: language ?? "text", generation: 0, stable: [], unstable: [[text, ""] as MarkdownToken] }
+    if (!complete && (error instanceof MarkdownWorkerSupersededError || error instanceof MarkdownWorkerDisposedError)) {
+      const previous = latest.get(key)
+      const reusable =
+        previous &&
+        canReuseCodeTokens(previous, {
+          language: requested,
+          generation: previous.generation,
+          stableCount: previous.stableCount,
+          raw: text,
+        })
+          ? previous
+          : undefined
+      if (reusable)
+        return {
+          language: reusable.language,
+          generation: reusable.generation,
+          stable: reusable.stable,
+          unstable: reusable.unstable,
+        }
+    }
+    return { language: requested, generation: 0, stable: [], unstable: [[text, ""] as MarkdownToken] }
   }
 }
 
@@ -376,6 +422,7 @@ export function Markdown(
   const owner = createUniqueId()
   const activeCodeKeys = new Set<string>()
   const completedCode = new Map<string, Extract<RenderedBlock, { mode: "code" }>>()
+  const latestCode = new Map<string, LatestCodeState>()
   let streamed = false
   const [projection] = createResource(
     () => {
@@ -436,7 +483,7 @@ export function Markdown(
           if (block.mode === "code") {
             const cached = completedCode.get(blockKey)
             if (block.complete && cached?.raw === block.raw) return cached
-            const result = await code(block.src, block.language, blockKey, block.complete)
+            const result = await code(block.src, block.language, blockKey, latestCode, block.complete)
             const rendered = {
               key: blockKey,
               mode: block.mode,
@@ -458,7 +505,13 @@ export function Markdown(
           }
 
           const hash = checksum(block.raw)
-          const safe = sanitizeMarkdown(await parseMarkdown(block.src))
+          let safe: string
+          try {
+            safe = sanitizeMarkdown(await parseMarkdown(block.src, blockKey))
+          } catch (error) {
+            if (!(error instanceof MarkdownWorkerSupersededError)) throw error
+            return { key: blockKey, mode: block.mode, raw: block.raw, hash: hash ?? "", html: fallback(block.src) }
+          }
           if (key && hash) touchCachedMarkdown(key, { raw: block.raw, hash, html: safe })
           return { key: blockKey, mode: block.mode, raw: block.raw, hash: hash ?? "", html: safe }
         }),
@@ -511,7 +564,9 @@ export function Markdown(
     }
     const nextCodeKeys = new Set(content.filter((block) => block.mode === "code").map((block) => block.key))
     activeCodeKeys.forEach((key) => {
-      if (!nextCodeKeys.has(key)) disposeCode(key)
+      if (nextCodeKeys.has(key)) return
+      disposeCode(key)
+      latestCode.delete(key)
     })
     activeCodeKeys.clear()
     nextCodeKeys.forEach((key) => activeCodeKeys.add(key))
@@ -535,8 +590,12 @@ export function Markdown(
   onCleanup(() => {
     if (copyCleanup) copyCleanup()
     disposeMarkdownProjection(owner)
-    activeCodeKeys.forEach(disposeCode)
+    activeCodeKeys.forEach((key) => {
+      disposeCode(key)
+      latestCode.delete(key)
+    })
     completedCode.clear()
+    latestCode.clear()
   })
 
   return (
