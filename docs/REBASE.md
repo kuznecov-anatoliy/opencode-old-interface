@@ -91,7 +91,7 @@ Invoke-WithProxy { gh workflow list -R $rep --all }   # глазами: active �
 
 **Что не делаем.** Ребейзы продолжаются. Возврат к `2.x` не планируется; **не публиковать `2.x` релизы**, пока клиенты на `1.x`, иначе апдейтер снова предложит «обновление» на `2.x`.
 
-**Доставка перехода `2.18.35 → 1.18.36`.** Апдейтер её доставит: `allowDowngrade=true` (`packages/desktop/src/main/updater.ts:18`), а NSIS версии не сверяет; при этом GitHub Latest должен указывать на новый релиз. Откат: переустановить `2.18.35` с https://github.com/kuznecov-anatoliy/opencode-old-interface/releases/tag/v2.18.35.
+**Доставка перехода `1.18.35 → 1.18.36`.** Апдейтер её доставит: `allowDowngrade=true` (`packages/desktop/src/main/updater.ts:18`), а NSIS версии не сверяет; при этом GitHub Latest должен указывать на новый релиз. Откат: переустановить `1.18.35` с https://github.com/kuznecov-anatoliy/opencode-old-interface/releases/tag/v1.18.35.
 
 **Историческая справка.** Эпизод `2.x` был попыткой уйти от коллизий номеров; от него отказались по решению пользователя.
 

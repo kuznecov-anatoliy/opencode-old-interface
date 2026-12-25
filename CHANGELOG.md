@@ -14,21 +14,21 @@ This project is an unofficial fork of [anomalyco/opencode](https://github.com/an
 - Renamed local `tool_search` handling for OpenAI-compatible providers and skipped `reasoning_details` injection (`0d037e148`).
 - CI/docs cleanup around renderer version checks and versioning notes.
 
-## [2.18.35] - 2026-12-19 (historical 2.x episode)
+## [1.18.35] - 2026-12-19 (historical release)
 
 ### Notes
-- Historical release from a temporary `2.x` numbering experiment to avoid tag-number collisions; later abandoned by owner decision.
-- Not part of the intended ongoing release line while clients are on `1.x`.
+- Historical release; release/tag numbering aligned to the `1.x` line in Dec 2026 (previously published under a temporary numbering experiment).
+- Not part of the intended ongoing release line after `1.18.36`.
 
-## [2.18.34] - 2026-10-05 (historical 2.x episode)
-
-### Notes
-- Historical `2.x` release (see 2.18.35 note).
-
-## [2.18.33] - 2026-10-05 (historical 2.x episode)
+## [1.18.34] - 2026-10-05 (historical release)
 
 ### Notes
-- Historical `2.x` release (see 2.18.35 note).
+- Historical release; release/tag numbering aligned to the `1.x` line in Dec 2026 (see 1.18.35 note).
+
+## [1.18.33] - 2026-10-05 (historical release)
+
+### Notes
+- Historical release; release/tag numbering aligned to the `1.x` line in Dec 2026 (see 1.18.35 note).
 
 ## [1.18.32] - 2026-09-15
 
