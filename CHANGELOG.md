@@ -3,6 +3,14 @@
 All notable changes to this fork are documented here, based on repository releases and commit history.
 This project is an unofficial fork of [anomalyco/opencode](https://github.com/anomalyco/opencode).
 
+## [1.18.37] - 2026-12-28
+
+### Added
+- Context menu on right-click for files and folders in the project tree (legacy and new layout) and in search results: "Copy path" and "Show in Explorer" (desktop, local projects).
+
+### Changed
+- Updated README/SEO text and reassigned historical release metadata to the `1.x` line for consistency.
+
 ## [1.18.36] - 2026-12-23
 
 ### Changed

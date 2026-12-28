@@ -7,7 +7,7 @@
 - appId `ai.opencode.desktop`, productName `OpenCode`, userData `%APPDATA%\ai.opencode.desktop`, канал `latest`, `verifyUpdateCodeSignature:false`, `updaterCacheDirName` (`@opencode-aidesktop-updater`), `artifactName` — НИКОГДА не менять.
 - LICENSE (MIT) не менять; README-дисклеймер сохранять.
 - `packages/desktop/package.json` **отслеживается git'ом**, а поле `version` переписывается на месте скриптом `prepare.ts` при каждой релизной сборке. Не коммитить бамп: после сборки вернуть файл в исходное состояние — `git restore packages/desktop/package.json` (§5.1).
-- Версии: мы остаёмся на линии `1.x` апстрима (там, где живёт старый интерфейс) и публикуем релизы `1.x` — `1.18.<наш patch>`; patch растёт своим счётчиком независимо от апстрима (сейчас `1.18.36`), и номер **не отражает** версию апстрима. Теги апстрима храним только в `refs/tags/upstream/*`; одноимённые `v1.18.x` у нас и у апстрима ожидаемы и ошибкой не считаются. Ребейзы продолжаются; возврат к `2.x` не планируется, и релизы `2.x` не публикуются, пока клиенты на `1.x` (иначе апдейтер снова предложит «обновление» на `2.x`). Детали и порядок отката — §5.
+- Версии: мы остаёмся на линии `1.x` апстрима (там, где живёт старый интерфейс) и публикуем релизы `1.x` — `1.18.<наш patch>`; patch растёт своим счётчиком независимо от апстрима (сейчас `1.18.37`), и номер **не отражает** версию апстрима. Теги апстрима храним только в `refs/tags/upstream/*`; одноимённые `v1.18.x` у нас и у апстрима ожидаемы и ошибкой не считаются. Ребейзы продолжаются; возврат к `2.x` не планируется, и релизы `2.x` не публикуются, пока клиенты на `1.x` (иначе апдейтер снова предложит «обновление» на `2.x`). Детали и порядок отката — §5.
 - Локальные коммит и push — **только с `--no-verify`**. Хук `.husky/pre-push` гоняет `bun typecheck` (turbo) и падает на Windows: симлинк `packages/enterprise/src/custom-elements.d.ts` (mode `120000` в индексе) при `core.symlinks=false` разворачивается как обычный текст `../../ui/src/custom-elements.d.ts`, и typecheck спотыкается на нём. Это артефакт чекаута, а не дефект кода; наш CI-workflow typecheck не запускает (`.github/workflows/fork-release.yml` — только install, retry-тест, prepare, build, package, verify). Флаг на коммит — с запасом, на случай появления `pre-commit` с тем же typecheck.
 - Пушить только явные теги: `git push --no-verify origin vX.Y.Z`; никогда `git push --tags` (отправит все upstream-теги в форк). `--no-verify` обязателен и для тега — по той же причине, что и для `main` (см. выше): хук `.husky/pre-push` **локальный**, git-клиент на машине, и в CI он не выполняется вовсе, поэтому флаг ничего не отключает в пайплайне.
 - Сеть — `Invoke-WithProxy { ... }` (HTTP 127.0.0.1:10809).
@@ -85,7 +85,7 @@ Invoke-WithProxy { gh workflow list -R $rep --all }   # глазами: active �
 
 ## 5. Политика версий и релиз
 Мы остаёмся на линии `1.x` апстрима (где живёт старый интерфейс) и публикуем релизы `1.x`.
-Номер: `1.18.<наш patch>`; patch увеличивается своим счётчиком независимо от апстрима (сейчас `1.18.36`). Нумерация **не отражает** версию апстрима.
+Номер: `1.18.<наш patch>`; patch увеличивается своим счётчиком независимо от апстрима (сейчас `1.18.37`). Нумерация **не отражает** версию апстрима.
 
 **Теги.** Апстримные теги храним только в `refs/tags/upstream/*`; одноимённые `v1.18.x` у нас и у апстрима ожидаемы и **не являются ошибкой**.
 
@@ -100,9 +100,9 @@ Invoke-WithProxy { gh workflow list -R $rep --all }   # глазами: active �
 ```powershell
 git tag --list "v1.18.*"                                      # что уже выпущено нами в линии 1.x
 git tag --list                                               # все наши теги
-# version = 1.18.<наш следующий patch>  →  v1.18.36
-git tag -a v1.18.36 -m "OpenCode Old Interface v1.18.36"
-Invoke-WithProxy { git push --no-verify origin v1.18.36 }     # --no-verify: см. §0; → CI fork-release.yml
+# version = 1.18.<наш следующий patch>  →  v1.18.37
+git tag -a v1.18.37 -m "OpenCode Old Interface v1.18.37"
+Invoke-WithProxy { git push --no-verify origin v1.18.37 }     # --no-verify: см. §0; → CI fork-release.yml
 ```
 
 ## 5.1 Локальная сборка (обязательный порядок)
@@ -119,7 +119,7 @@ Set-Location -LiteralPath $repo
 bun install                              # 0. предпосылка: воркспейс и версия bun (§ выше)
 Set-Location -LiteralPath "$repo\packages\desktop"
 $env:OPENCODE_CHANNEL = 'prod'        # обязателен: без него fallback даёт dev и appId ai.opencode.desktop.dev
-$env:OPENCODE_VERSION = '1.18.36'     # по политике §5
+$env:OPENCODE_VERSION = '1.18.37'     # по политике §5
 bun ./scripts/prepare.ts              # 1. записать версию — ДО build
 bun run build
 bun run package:win -- --publish never

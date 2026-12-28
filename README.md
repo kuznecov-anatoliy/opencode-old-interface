@@ -66,7 +66,7 @@ layout" and "new layout" to stay close to the code.
 - **Platform:** Windows x64 desktop build only (NSIS `.exe`). No macOS/Linux builds are published by this fork.
 - **Signing:** unsigned build — Windows SmartScreen warning is expected.
 - **Base version:** forked from the OpenCode `1.x` line around `v1.18.30`. This is not the latest upstream release.
-- **Version numbers:** this fork publishes its own `1.18.x` releases with an independent patch counter (current: `1.18.36`). The number does not mean "latest upstream 1.18.x".
+- **Version numbers:** this fork publishes its own `1.18.x` releases with an independent patch counter (current: `1.18.37`). The number does not mean "latest upstream 1.18.x".
 - **Fresh profile limitation:** on a clean profile, the app may open with the new layout and no switcher may be shown. The legacy UI is currently reliable for existing profiles / profiles that already have the legacy layout selected. This is a known limitation.
 - **Not official:** unofficial fork, not affiliated with Anomaly or the OpenCode team.
 
